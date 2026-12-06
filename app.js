@@ -852,6 +852,24 @@ async function onArrive(from){
   await battle(list[rnd(0,list.length-1)],z);busy=false;
  }
 }
+// pickAlly・castle はアーティファクトで 使っているのに 無かった (やくそう・かいふく・まおうの しろで 止まっていた)。第一弾から 持ってきた
+async function pickAlly(){
+ const ms=members();if(ms.length===1)return ms[0];
+ const k=await choose([...ms.map(m=>({t:m.name,s:`HP ${m.o.hp}/${m.o.mhp}`,off:m.o.hp<=0})),'もどる']);
+ if(k>=ms.length)return null;
+ if(ms[k].o.hp<=0){await say(`${ms[k].name}は ちからつきている。\n(やどやで げんきに なるよ)`);return null}
+ return ms[k];
+}
+async function castle(){ // はいったら true
+ statEl.style.display='none';
+ await say('くらい ふんいきの しろだ……\nまおう ノクタールの けはいが する。');
+ show('なかへ はいる？');
+ const k=await choose(['はいる','やめておく'],{withMsg:true});
+ if(k!==0){hideMsg();return false}
+ SE.boss();
+ await say('ノクタール「また きたのか ちいさな ゆうしゃ。\nこんどこそ せかいを くらやみに してやる！」');
+ await battle('boss',4);return true;
+}
 async function guardEvent(g){
  statEl.style.display='none';
  SE.boss();
@@ -1050,6 +1068,8 @@ async function smith(){
   await say(`カーン！\n${WPN[o.id][j].n}が +${p+1}に なった！`+(p+1===3?'\nきんいろに かがやいている！':p+1===2?'\nあおく ひかっている！':'\nしろく ひかっている！'));
  }
 }
+// 黒く とじて ひらく (アーティファクトでは 使っているのに 無かった。やどや・どうくつ・ふねで 止まっていた)
+function fade(){return new Promise(r=>{let a=0;const o=document.createElement('div');o.style.cssText='position:absolute;inset:0;background:#000;opacity:0;transition:opacity .5s';$('#screen').appendChild(o);requestAnimationFrame(()=>o.style.opacity=1);setTimeout(()=>{o.style.opacity=0;setTimeout(()=>{o.remove();r()},500)},900)})}
 function B0flash(){const o=document.createElement('div');o.style.cssText='position:absolute;inset:0;background:#fff;opacity:.6;transition:opacity .2s;pointer-events:none';$('#screen').appendChild(o);requestAnimationFrame(()=>o.style.opacity=0);setTimeout(()=>o.remove(),250)}
 function fullHeal(){P.party.forEach(o=>{o.hp=o.mhp;o.mp=o.mmp});P.pals.forEach(p=>p.hp=p.mhp)}
 const palLabel=p=>({t:EN[p.id].name,s:`Lv${p.lv} HP${p.hp}/${p.mhp}`});

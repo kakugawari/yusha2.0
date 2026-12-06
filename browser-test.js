@@ -234,8 +234,23 @@ async function run() {
       const pt = await yp.evaluate(() => [window.__app.P().party.map((o) => o.id), window.__app.state()]);
       ok(cm && cm.includes('れんけい') && pt[0].length === 4 && pt[1] === 'field', `4 にんで たたかい、ゆうしゃは れんけい を えらべる (${JSON.stringify([cm, pt])})`);
 
+      // やどや・やくそう・まおうの しろ。アーティファクトでは fade・pickAlly・castle が 無くて、ここで 止まっていた
+      await yp.evaluate(() => { window.__app.P().party[0].hp = 1; });
+      await stepFrom(pos.T.x + 1, pos.T.y, 'ArrowLeft'); await pickMenu('やどや'); await pickMenu('はい');
+      for (let i = 0; i < 30; i++) { if (await yp.evaluate(() => { const o = window.__app.P().party[0]; return o.hp === o.mhp; })) break; await A(); await yp.waitForTimeout(250); }
+      const inn = await yp.evaluate(() => { const o = window.__app.P().party[0]; return o.hp === o.mhp; });
+      await pickMenu('まちを でる'); await finish();
+      const herb0 = await yp.evaluate(() => { const P = window.__app.P(); P.party[1].hp = 5; P.herb = Math.max(P.herb, 1); return P.herb; });
+      await Bb(); await yp.waitForTimeout(200); await pickMenu('どうぐ'); await pickMenu('やくそう');
+      await yp.locator('#menu button').nth(1).tap({ force: true }); await yp.waitForTimeout(300);
+      for (let i = 0; i < 30; i++) { const y = await Y(); if (y.state === 'field' && !y.busy && !y.menu) break; if (y.menu) await yp.locator('#menu button').last().tap({ force: true }); else await A(); await yp.waitForTimeout(250); }
+      const herb1 = await yp.evaluate(() => [window.__app.P().herb, window.__app.P().party[1].hp]);
+      ok(inn && herb1[0] === herb0 - 1 && herb1[1] > 5, `やどやで かいふくし、やくそうで なかまを えらんで なおせる (やくそう ${herb0}→${herb1[0]}・HP ${herb1[1]})`);
+      await yp.evaluate(() => { window.__app.P().party.forEach((o) => { o.hp = o.mhp = 9999; o.str = 999; o.vit = 999; }); });
+      await stepFrom(pos.C.x, pos.C.y + 1, 'ArrowUp'); await pickMenu('はいる'); await finish();
+      const boss = await yp.evaluate(() => window.__app.P().boss);
+      ok(boss === true, `まおうの しろに 入り、ノクタールを たおせる (${boss})`);
       // まおうの あと、みずべの むらから ふねで みなみの しまへ
-      await yp.evaluate(() => { window.__app.P().boss = true; });
       await stepFrom(pos.V.x - 1, pos.V.y, 'ArrowRight');
       await pickMenu('ふね'); await pickMenu('いく'); await finish();
       const isle = await Y();
