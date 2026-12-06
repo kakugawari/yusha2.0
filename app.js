@@ -1519,6 +1519,6 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 
 resize();requestAnimationFrame(loop);
 titleMenu();
-window.__app={state:()=>state,P:()=>P,busy:()=>busy,menu:()=>menuItems.map(o=>typeof o==='string'?o:o.t),menuOpen:()=>!!menuRes,save:()=>save(),battle:(id,z)=>{busy=true;return battle(id,z).then(()=>{busy=false})},enemy:()=>B&&B.e,chests:()=>CHESTS,zukan:()=>ZUKAN,guards:()=>GUARDS.map(g=>({id:g.id,x:g.x,y:g.y,area:g.area})),tile:(x,y)=>tile(x,y),pos:()=>POS,wpn:()=>WPN,smith:()=>SMITH,goal:()=>goalText(),zukanOpen:()=>!!zk,add:id=>{if(!has(id))addHuman(id)},drawn:()=>Object.keys(MON),told:()=>Object.keys(ZD),cmds:()=>menuItems.map(o=>typeof o==='string'?o:o.t)}; // テストから中をのぞく入口
+window.__app={state:()=>state,P:()=>P,busy:()=>busy,menu:()=>menuItems.map(o=>typeof o==='string'?o:o.t),menuOpen:()=>!!menuRes,save:()=>save(),battle:(id,z)=>{busy=true;return battle(id,z).then(()=>{busy=false})},enemy:()=>B&&B.e,chests:()=>CHESTS,zukan:()=>ZUKAN,guards:()=>GUARDS.map(g=>({id:g.id,x:g.x,y:g.y,area:g.area})),tile:(x,y)=>tile(x,y),pos:()=>POS,wpn:()=>WPN,smith:()=>SMITH,goal:()=>goalText(),zukanOpen:()=>!!zk,add:id=>{if(!has(id))addHuman(id)},drawn:()=>ZUKAN.filter(id=>typeof MON[artOf(id)]==='function'),told:()=>Object.keys(ZD),cmds:()=>menuItems.map(o=>typeof o==='string'?o:o.t)}; // テストから中をのぞく入口
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
