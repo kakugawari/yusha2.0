@@ -256,6 +256,34 @@ async function run() {
       const isle = await Y();
       ok(isle.area === 'isle', `まおうの あと ふねで みなみの しまへ 行ける (${isle.area})`);
 
+      // なかまの きずな: いっしょに かつと ふえ、♥3 で あたらしい れんけいわざ
+      await yp.evaluate(() => { const P = window.__app.P(); P.area = 'world'; P.bond.gou = 59; window.__app.battle('poteri', 1); });
+      await finish();
+      const h3 = await yp.evaluate(() => [window.__app.heart('gou'), window.__app.P().bond.gou]);
+      await yp.evaluate(() => { window.__app.battle('poteri', 1); });
+      let cb = null;
+      for (let i = 0; i < 20; i++) { const y = await Y(); if (y.menu && y.menu.includes('れんけい')) break; await A(); await yp.waitForTimeout(250); }
+      if (await pickMenu('れんけい')) cb = (await Y()).menu;
+      await pickMenu('ギガントスラッシュ'); await finish();
+      const h3b = await yp.evaluate(() => window.__app.P().bond.gou);
+      ok(h3[0] === 3 && cb && cb.includes('ギガントスラッシュ') && h3b > h3[1], `きずなが 60 で ♥3 になり、れんけいに ギガントスラッシュが 出る (♥${h3[0]}・${JSON.stringify(cb)}・きずな ${h3[1]}→${h3b})`);
+
+      // とうぎじょう: みずべの むらに あり、ブロンズを かちぬくと はじめだけ かけら 2 と 200G
+      await yp.evaluate(() => { const P = window.__app.P(); P.area = 'world'; P.ore = 0; P.gold = 1000; });
+      await stepFrom(pos.V.x - 1, pos.V.y, 'ArrowRight');
+      await pickMenu('とうぎじょう'); await pickMenu('ブロンズ');
+      for (let i = 0; i < 120; i++) { if (await yp.evaluate(() => !!window.__app.P().arena['ブロンズ'])) break; await A(); await yp.waitForTimeout(220); }
+      const ar = await yp.evaluate(() => { const P = window.__app.P(); return [!!P.arena['ブロンズ'], P.ore, P.gold]; });
+      await pickMenu('もどる'); await pickMenu('まちを でる'); await finish();
+      ok(ar[0] && ar[1] === 2 && ar[2] === 1200, `とうぎじょうの ブロンズを かちぬくと かけら 2 と 200G (かけら ${ar[1]}・${ar[2]}G)`);
+      // まけても ゴールドは へらず、まちの まえへ とばされない
+      const lose = await yp.evaluate(async () => { const a = window.__app, P = a.P(); P.party.forEach((o) => { o.hp = 1; o.mhp = 1; o.str = 1; o.vit = 0; }); P.pals = []; const g = P.gold, x = P.x, y = P.y;
+        const busyEnd = new Promise((r) => { const t = setInterval(() => { if (!a.busy()) { clearInterval(t); r(); } }, 50); });
+        const r = a.abattle('dora', 5, 1); return { g, x, y, r: await Promise.race([r, new Promise((res) => setTimeout(() => res('wait'), 50))]) }; });
+      await finish();
+      const lose2 = await yp.evaluate(() => { const P = window.__app.P(); return { g: P.gold, x: P.x, y: P.y, hp: P.party[0].hp }; });
+      ok(lose2.g === lose.g && lose2.x === lose.x && lose2.y === lose.y && lose2.hp > 0, `とうぎじょうで まけても ゴールドは へらず、その ばに いる (${lose.g}→${lose2.g}G)`);
+
       // 実機の安全域 (上 59・下 34) を入れても、画面とボタンが収まり、ボタンは押しやすい大きさ
       const fit2 = await yp.evaluate(() => {
         const app = document.getElementById('app'), pad = document.getElementById('pad');
@@ -277,6 +305,24 @@ async function run() {
       ok(keys.vis.length === 4 && keys.vis.every(Boolean), `十字キーの上・右・下・左が出ている (${JSON.stringify(keys.vis)})`);
       await yp.screenshot({ path: path.join(require('node:os').tmpdir(), 'yusha2-430.png') }).catch(() => {});
       await yctx.close();
+
+      // だい1だんの きろく (おなじ ばしょの localStorage) で まおうを たおしていたら、はじめに 1 かいだけ おくりもの
+      const lctx = await browser.newContext({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true });
+      await lctx.addInitScript(() => { Math.random = () => 0.5; if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.clear(); localStorage.setItem('chiisana-yuusha-v1', JSON.stringify({ boss: true, star: true, pals: [{ id: 'homu', lv: 12 }, { id: 'poteri', lv: 3 }], box: [] })); } });
+      const lp = await lctx.newPage();
+      lp.on('pageerror', (e) => errors.push('ゆうしゃ２ (前作): ' + e.message));
+      await lp.goto(URL, { waitUntil: 'load' });
+      const LY = () => lp.evaluate(() => { const a = window.__app; return { state: a.state(), busy: a.busy(), menu: a.menuOpen() ? a.menu() : null }; });
+      await lp.waitForFunction(() => window.__app && window.__app.menuOpen(), null, { timeout: 5000 }).catch(() => {});
+      for (let i = 0; i < 40; i++) { const y = await LY(); if (y.state === 'field' && !y.busy && !y.menu) break; await lp.locator('#bA').tap({ force: true }); await lp.waitForTimeout(250); }
+      const lg = await lp.evaluate(() => { const P = window.__app.P(); return { pals: P.pals.map((p) => p.id + (p.old ? '*' : '')), ore: P.ore, gold: P.gold, legacy: P.legacy }; });
+      ok(lg.pals.join() === 'homu*' && lg.ore === 3 && lg.gold === 340 && lg.legacy === 2, `まえの きろくで、いちばん つよかった なかま・300G・かけら 3 を もらう (${JSON.stringify(lg)})`);
+      await lp.reload({ waitUntil: 'load' });
+      await lp.waitForFunction(() => window.__app && window.__app.menuOpen(), null, { timeout: 5000 }).catch(() => {});
+      for (let i = 0; i < 20; i++) { const y = await LY(); if (y.state === 'field' && !y.busy && !y.menu) break; await lp.locator('#bA').tap({ force: true }); await lp.waitForTimeout(250); }
+      const lg2 = await lp.evaluate(() => window.__app.P().pals.length + window.__app.P().box.length);
+      ok(lg2 === 1, `つづきからでは もう もらわない (なかま ${lg2})`);
+      await lctx.close();
     }
 
     // ------------------------------------------------ 明るい画面・暗い画面

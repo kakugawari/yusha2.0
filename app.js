@@ -214,7 +214,7 @@ const PALS={
 const JOIN={1:[1,4,.3],2:[4,9,.22],3:[8,14,.15],cave:[5,10,.2],5:[12,18,.12]};
 const PARTYMAX=5;
 const palSlots=()=>PARTYMAX-P.party.length;
-function makePal(id,zone){const b=PALS[id],[mn,mx]=JOIN[zone],lv=Math.max(mn,Math.min(mx,H().lv)),g=b.gr,k=lv-1,mhp=b.hp+g[0]*k;
+function makePal(id,zone,lvAt){const b=PALS[id],[mn,mx]=JOIN[zone]||[1,20],lv=lvAt||Math.max(mn,Math.min(mx,H().lv)),g=b.gr,k=lv-1,mhp=b.hp+g[0]*k;
  return{id,lv,exp:NEED[lv],hp:mhp,mhp,atk:b.atk+g[1]*k,def:b.def+g[2]*k,agi:b.agi+g[3]*k}}
 
 /* ---------- まち ---------- */
@@ -246,14 +246,88 @@ const TALK={
   any:['リリ「つえを かえると まほうも かわるんだよ」','リリ「ゆうしゃの けんに ほのおを のせる わざ、ためしてみる？」','リリ「おなか すいた……。ゴウ、おやつ ある？」'],cave:'リリ「こうもり きらい〜！ はやく でよう！」'},
  sora:{st:['ソラ「……」','ソラ「たすけてくれて ありがとう。ぼくが みんなを まもるよ」','ソラ「けがを したら すぐ いってね」','ソラ「うみの むこうから つよい ちからを かんじる……」','ソラ「せかいが へいわに なって よかった」'],
   any:['ソラ「まもりのいのりで みんなの ダメージを へらせるよ」','ソラ「メイスは かいふくを つよく してくれるんだ」','ソラ「ゆうしゃと いっしょに いのれば ひかりの わざが でるよ」'],cave:'ソラ「ここで まいごに なってたんだ……。もう だいじょうぶ」'}};
+/* ---------- なかまの きずな ---------- */
+// P.bond[id]: いっしょに かつと +1・れんけいで +1。♥ は 8・25・60 で ふえる。♥3 で あたらしい れんけいわざ
+const BOND=[8,25,60];
+const heart=id=>{const b=(P.bond&&P.bond[id])||0;return b>=BOND[2]?3:b>=BOND[1]?2:b>=BOND[0]?1:0};
+const hearts=id=>'♥'.repeat(heart(id))+'♡'.repeat(3-heart(id));
+const BOND_TALK={
+ gou:['ゴウ「おまえ、なかなか やるじゃねえか」','ゴウ「せなかは まかせたぜ、あいぼう！」','ゴウ「おまえと なら どんな やつにも まけねえ。\nふたりの ちからを ぜんぶ ぶつけようぜ！」'],
+ lili:['リリ「いっしょに いると あんしん する」','リリ「ねえ、まほうけんの れんしゅう しようよ！」','リリ「ほしの ちからを けんに のせられそう……\nいっしょに やってみよう！」'],
+ sora:['ソラ「きみの となりは あたたかいね」','ソラ「ぼく、もう こわくないよ。きみが いるから」','ソラ「ぼくの いのりに つばさが はえた みたい……\nみんなを まもる ひかりだよ」']};
+const COMBO3={gou:'ギガントスラッシュ',lili:'ほしふるまほうけん',sora:'せいなるつばさ'};
+async function addBond(id,n){
+ if(!BOND_TALK[id])return;
+ const h0=heart(id);P.bond[id]=(P.bond[id]||0)+n;const h1=heart(id);
+ if(h1>h0){SE.join();await say(`${CH[id].name}との きずなが ふかまった！ ${hearts(id)}`);await say(BOND_TALK[id][h1-1]);
+  if(h1===3){SE.spell();await say(`あたらしい れんけいわざ\n「${COMBO3[id]}」を つかえるように なった！`)}}
+}
+
+/* ---------- まえの ぼうけんの きろく ---------- */
+// おなじ ばしょ (kakugawari.github.io) の だい1だんの きろくを よむ。まおうを たおしていたら 1かいだけ おくりもの
+const OLDKEY='chiisana-yuusha-v1';
+function oldSave(){try{const s=localStorage.getItem(OLDKEY);return s?JSON.parse(s):null}catch(e){return null}}
+async function legacyGift(){
+ if(P.legacy)return;
+ const o=oldSave();if(!o||!o.boss)return;
+ P.legacy=o.star?2:1;
+ const cand=[...(o.pals||[]),...(o.box||[])].filter(q=>q&&PALS[q.id]).sort((a,b)=>(b.lv||0)-(a.lv||0));
+ const id=cand.length?cand[0].id:'poteri';
+ const p=makePal(id,1,Math.max(3,Math.min(10,H().lv+2)));p.old=1;
+ SE.spell();
+ await say('……ふしぎな ひかりが ゆうしゃを つつんだ。');
+ await say('まえの ぼうけんの きおくが よみがえる！\n(「ちいさなゆうしゃ」の きろくを みつけた)');
+ SE.join();
+ if(P.pals.length<palSlots())P.pals.push(p);else P.box.push(p);
+ await say(`まえの たびの なかま ${EN[id].name}が\nおいかけてきた！「また いっしょに いこう！」`);
+ if(P.box.includes(p))await say('(パーティが いっぱいなので\nまちの ぼくじょうで まっている)');
+ P.gold+=300;await say('まおうを たおした あかしとして\n300ゴールドを もらった！');
+ if(o.star){P.ore+=3;SE.buy();await say('ほしの ゆうしゃの ひかりが\nぎんのかけら 3こに なった！')}
+ updStat();save();
+}
+
+/* ---------- とうぎじょう (みずべの むら) ---------- */
+// かちぬき。あいだで かいふくしない。まけても なにも うしなわない
+const ARENA=[
+ {n:'ブロンズ',ok:()=>true,zone:2,f:[['homu',1],['kurage',1],['iwa',1]],first:[2,200],again:60},
+ {n:'シルバー',ok:()=>P.mb.raigaru,zone:3,f:[['munya',1.3],['kujira',1.3],['koumori',2]],first:[3,500],again:150},
+ {n:'ゴールド',ok:()=>P.boss,zone:5,f:[['chibidora',1],['munya',1.5],['kujira',1.5],['oyaiwa',1]],first:[4,1000],again:300},
+ {n:'チャンピオン',ok:()=>P.mb.dora,zone:5,f:[['chibidora',1.6],['raigaru',1.4],['oyaiwa',1.5],['dora',1]],first:[6,3000],again:600}];
+const arenaStar=()=>ARENA.some(r=>r.ok()&&!P.arena[r.n]);
+async function arena(){
+ await say('とうぎじょうへ ようこそ！\nかちぬけば ぎんのかけらが もらえるぞ。');
+ while(true){
+  const rs=ARENA.filter(r=>r.ok());
+  show('どの ランクに ちょうせんする？\n(はじめに みんな げんきに なる。\n あいだでは かいふくしない)');
+  const k=await choose([...rs.map(r=>({t:(P.arena[r.n]?'👑':'')+r.n,s:r.f.length+'せん'})),'もどる'],{withMsg:true});
+  if(k>=rs.length)return;
+  const r=rs[k];hideMsg();fullHeal();updStat();
+  let ok=true;
+  for(let i=0;i<r.f.length;i++){
+   await say(`${r.n} ${i+1}せんめ！`);
+   const res=await battle(r.f[i][0],r.zone,{mul:r.f[i][1]});
+   curTown='V';
+   if(res!=='win'){ok=false;break}
+  }
+  fullHeal();updStat();
+  if(!ok){await say('ざんねん！ また ちょうせん してね。\n(みんな げんきに なった)');continue}
+  SE.lv();
+  if(!P.arena[r.n]){P.arena[r.n]=1;const[o,g]=r.first;P.ore+=o;P.gold+=g;
+   await say(`${r.n}ランク ゆうしょう！ おめでとう！\nぎんのかけら ${o}こ と ${g}ゴールド！`);
+   if(r.n==='チャンピオン')await say('きみたちは とうぎじょうの\nチャンピオンだ！');}
+  else{P.gold+=r.again;await say(`${r.n}ランク ゆうしょう！\n${r.again}ゴールド！`)}
+  updStat();save();
+ }
+}
+
 function talkLine(o){const t=TALK[o.id];if(!t)return'';if(P.area==='cave'&&Math.random()<.5)return t.cave;return Math.random()<.5?t.st[stageNo()]:t.any[rnd(0,t.any.length-1)]}
 
 /* ---------- セーブ ---------- */
 const SKEY='chiisana-yuusha2-v1';
 let P;
 const H=()=>P.party[0];
-function newP(){P={party:[makeHuman('hero',1)],gold:40,herb:2,ore:0,x:POS.T.x+1,y:POS.T.y,dir:2,boss:false,pals:[],box:[],mb:{},home:'T',area:'world',chest:{},seen:{},beat:{}};resetTrail()}
-function fixP(){P.ore=P.ore||0;P.area=P.area||'world';P.chest=P.chest||{};P.seen=P.seen||{};P.beat=P.beat||{};P.pals=P.pals||[];P.box=P.box||[];P.mb=P.mb||{};P.party.forEach(o=>{o.h=o.h||0;o.s=o.s||0;o.up=o.up||{}})}
+function newP(){P={party:[makeHuman('hero',1)],gold:40,herb:2,ore:0,x:POS.T.x+1,y:POS.T.y,dir:2,boss:false,pals:[],box:[],mb:{},home:'T',area:'world',chest:{},seen:{},beat:{},bond:{gou:0,lili:0,sora:0},arena:{}};resetTrail()}
+function fixP(){P.bond=Object.assign({gou:0,lili:0,sora:0},P.bond||{});P.arena=P.arena||{};P.ore=P.ore||0;P.area=P.area||'world';P.chest=P.chest||{};P.seen=P.seen||{};P.beat=P.beat||{};P.pals=P.pals||[];P.box=P.box||[];P.mb=P.mb||{};P.party.forEach(o=>{o.h=o.h||0;o.s=o.s||0;o.up=o.up||{}})}
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(P))}catch(e){}}
 function load(){try{const s=localStorage.getItem(SKEY);return s?JSON.parse(s):null}catch(e){return null}}
 const members=()=>[...P.party.map(o=>({name:CH[o.id].name,o,human:true,hero:o.id==='hero'})),...P.pals.map(p=>({name:EN[p.id].name,o:p}))];
@@ -784,7 +858,7 @@ function drawBattle(T,dt){
 }
 function drawEnemyHp(e){
  if(e.alpha<=0)return;
- const mhp=EN[e.id].hp,hp=Math.max(0,e.hp);
+ const mhp=e.mhp||EN[e.id].hp,hp=Math.max(0,e.hp);
  if(e.dhp===undefined)e.dhp=hp;
  e.dhp+=(hp-e.dhp)*.12;if(Math.abs(e.dhp-hp)<.3)e.dhp=hp;
  const w=150,x=VW-w-8,y=98,h=32;
@@ -934,7 +1008,8 @@ async function tavern(tw){
 async function talk(){
  const fs2=P.party.slice(1);
  if(!fs2.length){await say('……だれも いない。\nまちの さかばで なかまを さがそう。');return}
- for(const o of fs2)await say(talkLine(o));
+ for(const o of fs2)await say(heart(o.id)&&Math.random()<.4?BOND_TALK[o.id][heart(o.id)-1]:talkLine(o));
+ if(fs2.some(o=>BOND_TALK[o.id]))await say('きずな　'+fs2.filter(o=>BOND_TALK[o.id]).map(o=>`${CH[o.id].name} ${hearts(o.id)}`).join('　'));
  if(P.pals.length)await say(`${EN[P.pals[0].id].name}は うれしそうに はねている。`);
 }
 async function town(tw){
@@ -948,6 +1023,7 @@ async function town(tw){
   const ship=(tw==='V'&&P.boss)||tw==='W';
   const opts=['やどや',recHerb()?'どうぐや ★':'どうぐや',wStar?'ぶきや ★':'ぶきや',aStar?'ぼうぐや ★':'ぼうぐや',smStar?'かじや ★':'かじや',tavStar?'さかば ★':'さかば','ぼくじょう','はなす'];
   if(ship)opts.push(tw==='V'?'ふね ★':'ふね');
+  if(tw==='V')opts.push(arenaStar()?'とうぎじょう ★':'とうぎじょう');
   opts.push('まちを でる');
   show(`なにを しますか？　(${P.gold} G)`);
   const i=await choose(opts,{cols:2,withMsg:true,small:opts.length>9}),sel=opts[i].replace(' ★','');
@@ -970,6 +1046,7 @@ async function town(tw){
   else if(sel==='さかば')await tavern(tw);
   else if(sel==='ぼくじょう')await ranch();
   else if(sel==='はなす')await talk();
+  else if(sel==='とうぎじょう')await arena();
   else if(sel==='ふね'){
    show(tw==='V'?'ふねに のって みなみの しまへ いく？':'ふねに のって みずべの むらへ かえる？');
    if(await choose(['いく','やめる'],{withMsg:true})===0){hideMsg();await fade();
@@ -1096,7 +1173,7 @@ async function ranch(){
  }
 }
 const palInfo=p=>`${EN[p.id].name}　Lv ${p.lv}　HP ${p.hp}/${p.mhp}\nこうげき ${p.atk}　しゅび ${p.def}　すばやさ ${p.agi}\nとくぎ：${PALS[p.id].sk.n}\n(${PALS[p.id].d})`;
-const humanInfo=o=>`${CH[o.id].name}（${CH[o.id].job}）Lv ${o.lv}　つぎまで ${o.lv>=20?'-':NEED[o.lv+1]-o.exp}\nHP ${o.hp}/${o.mhp}`+(o.mmp?`　MP ${o.mp}/${o.mmp}`:'')+`\nこうげき ${o.str+wAtk(o)}　しゅび ${o.vit+gearDef(o)}　すばやさ ${o.agi}\n${wName(o)} ／ ${ARMORS[o.a].n}`+(o.h?` ／ ${HELMS[o.h].n}`:'')+(o.s?` ／ ${SHIELDS[o.s].n}`:'');
+const humanInfo=o=>`${CH[o.id].name}（${CH[o.id].job}）Lv ${o.lv}　つぎまで ${o.lv>=20?'-':NEED[o.lv+1]-o.exp}\nHP ${o.hp}/${o.mhp}`+(o.mmp?`　MP ${o.mp}/${o.mmp}`:'')+(BOND_TALK[o.id]?`　${hearts(o.id)}`:'')+`\nこうげき ${o.str+wAtk(o)}　しゅび ${o.vit+gearDef(o)}　すばやさ ${o.agi}\n${wName(o)} ／ ${ARMORS[o.a].n}`+(o.h?` ／ ${HELMS[o.h].n}`:'')+(o.s?` ／ ${SHIELDS[o.s].n}`:'');
 async function equipMenu(){
  const o=await pickHuman('だれの そうびを かえる？');if(!o)return;
  const nm=CH[o.id].name,own=[...o.own].sort((a,b)=>a-b);
@@ -1180,10 +1257,10 @@ function healOn(t,h){const b=t.o.hp;t.o.hp=Math.min(t.o.mhp,t.o.hp+h);return t.o
 
 /* ---------- バトル ---------- */
 async function animAct(m,kind){B.act={o:m.o,t:0,kind};await wait(420);B.act=null}
-async function battle(id,zone){
- const d=EN[id];
+async function battle(id,zone,ar){
+ const d=EN[id],mul=ar?ar.mul:1;
  P.seen[id]=true;
- B={zone,guardT:0,boss:!!d.big,final:id==='boss',e:{id,...d,hp:d.hp,alpha:1,flash:0,pop:0,stun:0},fx:[],shake:0,red:0,white:0,act:null,hurtO:null,hurtT:0};
+ B={zone,arena:ar||null,guardT:0,boss:!!d.big,final:id==='boss'&&!ar,e:{id,...d,hp:Math.round(d.hp*mul),atk:Math.round(d.atk*Math.sqrt(mul)),def:Math.round(d.def*Math.sqrt(mul)),alpha:1,flash:0,pop:0,stun:0,mhp:Math.round(d.hp*mul)},fx:[],shake:0,red:0,white:0,act:null,hurtO:null,hurtT:0};
  SE.enc();
  for(let i=0;i<3;i++){flashEl(true);await wait(70);flashEl(false);await wait(70)}
  state='battle';updStat();statEl.style.display='grid';
@@ -1209,6 +1286,7 @@ async function battle(id,zone){
  if(result==='win')await victory();
  else if(result==='lose')await defeat();
  statEl.style.display='none';hideMsg();if(state==='battle')state='field';steps=0;B.act=null;save();
+ return result;
 }
 async function humanTurn(m){
  const o=m.o,nm=m.name,e=B.e;
@@ -1223,6 +1301,7 @@ async function humanTurn(m){
   if(cmd==='れんけい'){if(await doCombo(m))return;continue}
   if(cmd==='どうぐ'){if(await doItem(m))return;continue}
   if(cmd==='にげる'){
+   if(B.arena){await say('とうぎじょうでは にげられない！');return}
    if(B.boss){await say('しかし まわりこまれてしまった！');return}
    const ch=Math.max(.25,Math.min(.92,.55+(o.agi-e.agi)*.04));
    if(Math.random()<ch){SE.run();await say(P.party.length+P.pals.length>1?`${CH.hero.name}たちは にげだした！`:'ゆうしゃは にげだした！');return 'run'}
@@ -1268,9 +1347,12 @@ async function doCombo(m){
  if(al('gou'))C.push({t:'クロスぎり',s:'ゴウと',id:'gou'});
  if(al('lili'))C.push({t:'まほうけん',s:'リリ MP4',id:'lili',mp:4});
  if(al('sora'))C.push({t:'ひかりのいのり',s:'ソラ MP5',id:'sora',mp:5});
+ if(al('gou')&&heart('gou')>=3)C.push({t:'ギガントスラッシュ',s:'ゴウ ♥',id:'gou',big:1});
+ if(al('lili')&&heart('lili')>=3)C.push({t:'ほしふるまほうけん',s:'リリ MP8',id:'lili',mp:8,big:1});
+ if(al('sora')&&heart('sora')>=3)C.push({t:'せいなるつばさ',s:'ソラ MP8',id:'sora',mp:8,big:1});
  if(al('gou')&&al('lili')&&al('sora')&&o.lv>=10)C.push({t:'ゆうしゃスペシャル',s:'みんなで',id:'all'});
  show('だれと いっしょに わざを だす？\n(なかまは この ターン うごけない)');
- const k=await choose([...C.map(x=>({t:x.t,s:x.s,off:x.mp&&al(x.id).mp<x.mp})),'もどる'],{withMsg:true});
+ const k=await choose([...C.map(x=>({t:x.t,s:x.s,off:x.mp&&al(x.id).mp<x.mp})),'もどる'],{withMsg:true,cols:C.length>3?2:1,small:C.length>5});
  if(k>=C.length)return false;
  const x=C[k];
  if(x.mp&&al(x.id).mp<x.mp){await say(`${CH[x.id].name}の MPが たりない！`);return false}
@@ -1280,7 +1362,15 @@ async function doCombo(m){
  SE.join();await say(`ゆうしゃと ${team.map(id=>CH[id].name).join('と ')}の\nれんけいわざ「${x.t}」！`);
  animAct(m,x.id==='sora'?'cast':'atk');team.forEach(id=>{const mm=mOf(id);B.act2=B.act2||[];B.act2.push({o:mm.o,t:0,kind:id==='gou'?'atk':'cast'})});
  await wait(300);
- if(x.id==='gou'){B.fx.push({k:'slash',t:0,d:.4,col:WPN.hero[o.w].fx});await wait(120);B.fx.push({k:'slash',t:0,d:.4,col:'#ffcf3a',rev:1});B.shake=10;SE.crit();
+ if(x.big&&x.id==='gou'){B.fx.push({k:'slash',t:0,d:.45,col:'#fff'});await wait(100);B.fx.push({k:'slash',t:0,d:.45,col:'#ffcf3a',rev:1});await wait(100);B.fx.push({k:'star',t:0,d:.8});B.white=.8;B.shake=16;SE.crit();
+  await hitEnemy(dmgCalc(Math.floor((atkOf(m)+atkOf(mOf('gou')))*1.9),Math.floor(e.def/2)),'ふたりの おもいが ひとつの けんに！\n')}
+ else if(x.big&&x.id==='lili'){const l=al('lili');l.mp-=8;B.fx.push({k:'star',t:0,d:.9},{k:'fire',t:0,d:.7},{k:'slash',t:0,d:.4,col:'#9fd0ff'});B.white=.7;SE.fire();
+  await hitEnemy(dmgCalc(atkOf(m),e.def)+Math.floor(rnd(38,50)*(WPN.lili[l.w].mag||1)+l.lv*4),'ほしが けんに ふりそそぐ！\n')}
+ else if(x.big&&x.id==='sora'){const so=al('sora');so.mp-=8;B.white=.9;B.fx.push({k:'heal',t:0,d:.9});SE.heal();
+  const dn=members().filter(q=>q.o.hp<=0);members().forEach(q=>q.o.hp=q.o.mhp);updStat();
+  await say((dn.length?'たおれた なかまも おきあがった！\n':'')+'みんなの HPが ぜんぶ かいふくした！');
+  B.fx.push({k:'star',t:0,d:.8});await hitEnemy(rnd(24,34)+o.lv*3,'ひかりの つばさが てきを つつむ！\n')}
+ else if(x.id==='gou'){B.fx.push({k:'slash',t:0,d:.4,col:WPN.hero[o.w].fx});await wait(120);B.fx.push({k:'slash',t:0,d:.4,col:'#ffcf3a',rev:1});B.shake=10;SE.crit();
   await hitEnemy(dmgCalc(Math.floor((atkOf(m)+atkOf(mOf('gou')))*1.35),e.def),'')}
  else if(x.id==='lili'){const l=al('lili');l.mp-=4;B.fx.push({k:'fire',t:0,d:.7});B.fx.push({k:'slash',t:0,d:.4,col:'#ff8a3a'});SE.fire();
   await hitEnemy(dmgCalc(atkOf(m),e.def)+Math.floor(rnd(18,26)*(WPN.lili[l.w].mag||1)+l.lv*2),'ほのおを まとった けんが ひかる！\n')}
@@ -1290,6 +1380,7 @@ async function doCombo(m){
  else{B.fx.push({k:'slash',t:0,d:.4,col:'#fff'},{k:'fire',t:0,d:.7},{k:'star',t:0,d:.9});B.white=.9;B.shake=14;SE.crit();
   const sum=atkOf(m)+atkOf(mOf('gou'))+atkOf(mOf('lili'))+atkOf(mOf('sora'));await hitEnemy(dmgCalc(Math.floor(sum*1.2),e.def)+30,'4にんの ちからが ひとつに なった！\n')}
  B.act2=null;
+ for(const id of team)await addBond(id,1);
  return true;
 }
 async function doItem(m){
@@ -1333,7 +1424,7 @@ function pickTarget(){const al=members().filter(m=>m.o.hp>0),w=al.map(m=>m.o.id=
 async function enemyTurn(){
  const e=B.e;
  await wait(150);
- const doubled=B.boss&&e.hp<EN[e.id].hp/2&&Math.random()<.35;
+ const doubled=B.boss&&e.hp<(e.mhp||EN[e.id].hp)/2&&Math.random()<.35;
  for(let n=0;n<(doubled?2:1);n++){
   if(allDown())return;
   if(n===1)await say(`${e.name}は いかりくるっている！`);
@@ -1368,8 +1459,9 @@ async function victory(){
  SE.win();
  P.beat[e.id]=(P.beat[e.id]||0)+1;
  await say(`${e.name}を やっつけた！`);
- P.gold+=e.g;
- await say(`けいけんち ${e.exp}ポイント かくとく！\n${e.g}ゴールドを てにいれた！`);
+ if(!B.arena){P.gold+=e.g;
+ await say(`けいけんち ${e.exp}ポイント かくとく！\n${e.g}ゴールドを てにいれた！`)}
+ else await say(`けいけんち ${e.exp}ポイント かくとく！`);
  for(const o of P.party){
   o.exp+=e.exp;const C=CH[o.id];
   while(o.lv<20&&o.exp>=NEED[o.lv+1]){
@@ -1387,6 +1479,8 @@ async function victory(){
    SE.lv();updStat();await say(`${EN[p.id].name}の レベルが ${p.lv}に あがった！`);
   }
  }
+ for(const o of P.party)if(o.id!=='hero'&&o.hp>0)await addBond(o.id,1);
+ if(B.arena){members().forEach(m=>{if(m.o.hp<=0)m.o.hp=1});return}
  if(B.zone!==1&&Math.random()<(B.boss?1:.12)){const n=B.boss?2:1;P.ore+=n;SE.buy();await say(`ぎんのかけらを ${n}こ ひろった！`)}
  const gd=GUARDS.find(g=>g.id===e.id);
  if(gd){P.mb[e.id]=true;SE.lv();await say(gd.ok)}
@@ -1417,6 +1511,7 @@ async function victory(){
 }
 async function defeat(){
  SE.dead();
+ if(B.arena){await say('ゆうしゃたちは まけてしまった……');hideMsg();statEl.style.display='none';await fade();fullHeal();state='field';await say('きがつくと とうぎじょうの\nベッドの うえだった。');return}
  await say(members().length>1?'ゆうしゃたちは ぜんめつした……':'ゆうしゃは たおれてしまった……');
  await say('めのまえが まっくらに なった……');
  hideMsg();statEl.style.display='none';await fade();
@@ -1453,12 +1548,13 @@ async function titleMenu(){
  const sv=load();
  const opts=sv?['つづきから','はじめから']:['はじめから'];
  const i=await choose(opts);
- if(sv&&i===0){newP();P=Object.assign(P,sv);fixP();resetTrail();state='field';return}
+ if(sv&&i===0){newP();P=Object.assign(P,sv);fixP();resetTrail();state='field';busy=true;await legacyGift();hideMsg();busy=false;return}
  if(sv){show('いまの きろくは きえてしまいます。\nほんとうに はじめから？');const k=await choose(['はい','いいえ'],{withMsg:true});hideMsg();if(k!==0)return titleMenu()}
  newP();state='field';busy=true;
  await say('まおう ノクタールが ふたたび\nよみがえった……');
  await say('ちいさな ゆうしゃよ。\nなかまを あつめ、ぶきを みがき\nきたの しろを めざすのだ！');
  await say('(まずは まちの「さかば」へ いってみよう！)');
+ await legacyGift();
  hideMsg();save();busy=false;
 }
 
@@ -1519,6 +1615,6 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 
 resize();requestAnimationFrame(loop);
 titleMenu();
-window.__app={state:()=>state,P:()=>P,busy:()=>busy,menu:()=>menuItems.map(o=>typeof o==='string'?o:o.t),menuOpen:()=>!!menuRes,save:()=>save(),battle:(id,z)=>{busy=true;return battle(id,z).then(()=>{busy=false})},enemy:()=>B&&B.e,chests:()=>CHESTS,zukan:()=>ZUKAN,guards:()=>GUARDS.map(g=>({id:g.id,x:g.x,y:g.y,area:g.area})),tile:(x,y)=>tile(x,y),pos:()=>POS,wpn:()=>WPN,smith:()=>SMITH,goal:()=>goalText(),zukanOpen:()=>!!zk,add:id=>{if(!has(id))addHuman(id)},drawn:()=>ZUKAN.filter(id=>typeof MON[artOf(id)]==='function'),told:()=>Object.keys(ZD),cmds:()=>menuItems.map(o=>typeof o==='string'?o:o.t)}; // テストから中をのぞく入口
+window.__app={state:()=>state,P:()=>P,busy:()=>busy,menu:()=>menuItems.map(o=>typeof o==='string'?o:o.t),menuOpen:()=>!!menuRes,save:()=>save(),battle:(id,z)=>{busy=true;return battle(id,z).then(()=>{busy=false})},enemy:()=>B&&B.e,chests:()=>CHESTS,zukan:()=>ZUKAN,guards:()=>GUARDS.map(g=>({id:g.id,x:g.x,y:g.y,area:g.area})),tile:(x,y)=>tile(x,y),pos:()=>POS,wpn:()=>WPN,smith:()=>SMITH,goal:()=>goalText(),zukanOpen:()=>!!zk,add:id=>{if(!has(id))addHuman(id)},drawn:()=>ZUKAN.filter(id=>typeof MON[artOf(id)]==='function'),told:()=>Object.keys(ZD),cmds:()=>menuItems.map(o=>typeof o==='string'?o:o.t),abattle:(id,z,mul)=>{busy=true;return battle(id,z,{mul}).then(r=>{busy=false;return r})},heart:id=>heart(id)}; // テストから中をのぞく入口
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
