@@ -288,11 +288,12 @@ async function legacyGift(){
 
 /* ---------- とうぎじょう (みずべの むら) ---------- */
 // かちぬき。あいだで かいふくしない。まけても なにも うしなわない
+// つよさ (2 つめの 数 = 何ばい) は arena-sim.js で 決めた: ひらいた ころの Lv で 上手に たたかうと 7〜8 わり かてる、Lv が 2 あがると 9 わり いじょう
 const ARENA=[
- {n:'ブロンズ',ok:()=>true,zone:2,f:[['homu',1],['kurage',1],['iwa',1]],first:[2,200],again:60},
- {n:'シルバー',ok:()=>P.mb.raigaru,zone:3,f:[['munya',1.3],['kujira',1.3],['koumori',2]],first:[3,500],again:150},
- {n:'ゴールド',ok:()=>P.boss,zone:5,f:[['chibidora',1],['munya',1.5],['kujira',1.5],['oyaiwa',1]],first:[4,1000],again:300},
- {n:'チャンピオン',ok:()=>P.mb.dora,zone:5,f:[['chibidora',1.6],['raigaru',1.4],['oyaiwa',1.5],['dora',1]],first:[6,3000],again:600}];
+ {n:'ブロンズ',ok:()=>true,zone:2,f:[['homu',7],['kurage',7],['iwa',7]],first:[2,200],again:60},
+ {n:'シルバー',ok:()=>P.mb.raigaru,zone:3,f:[['munya',7.8],['kujira',7.8],['koumori',12]],first:[3,500],again:150},
+ {n:'ゴールド',ok:()=>P.boss,zone:5,f:[['chibidora',4.75],['munya',7.13],['kujira',7.13],['oyaiwa',4.75]],first:[4,1000],again:300},
+ {n:'チャンピオン',ok:()=>P.mb.dora,zone:5,f:[['chibidora',3.2],['raigaru',2.8],['oyaiwa',3],['dora',2]],first:[6,3000],again:600}];
 const arenaStar=()=>ARENA.some(r=>r.ok()&&!P.arena[r.n]);
 async function arena(){
  await say('とうぎじょうへ ようこそ！\nかちぬけば ぎんのかけらが もらえるぞ。');
@@ -1260,7 +1261,7 @@ async function animAct(m,kind){B.act={o:m.o,t:0,kind};await wait(420);B.act=null
 async function battle(id,zone,ar){
  const d=EN[id],mul=ar?ar.mul:1;
  P.seen[id]=true;
- B={zone,arena:ar||null,guardT:0,boss:!!d.big,final:id==='boss'&&!ar,e:{id,...d,hp:Math.round(d.hp*mul),atk:Math.round(d.atk*Math.sqrt(mul)),def:Math.round(d.def*Math.sqrt(mul)),alpha:1,flash:0,pop:0,stun:0,mhp:Math.round(d.hp*mul)},fx:[],shake:0,red:0,white:0,act:null,hurtO:null,hurtT:0};
+ B={zone,arena:ar||null,guardT:0,boss:!!d.big,final:id==='boss'&&!ar,e:{id,...d,hp:Math.round(d.hp*mul),atk:Math.round(d.atk*Math.sqrt(mul)),def:Math.round(d.def*Math.sqrt(mul)),sp:d.sp&&ar?{...d.sp,min:Math.round(d.sp.min*Math.sqrt(mul)),max:Math.round(d.sp.max*Math.sqrt(mul))}:d.sp,alpha:1,flash:0,pop:0,stun:0,mhp:Math.round(d.hp*mul)},fx:[],shake:0,red:0,white:0,act:null,hurtO:null,hurtT:0};
  SE.enc();
  for(let i=0;i<3;i++){flashEl(true);await wait(70);flashEl(false);await wait(70)}
  state='battle';updStat();statEl.style.display='grid';
@@ -1615,6 +1616,6 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 
 resize();requestAnimationFrame(loop);
 titleMenu();
-window.__app={state:()=>state,P:()=>P,busy:()=>busy,menu:()=>menuItems.map(o=>typeof o==='string'?o:o.t),menuOpen:()=>!!menuRes,save:()=>save(),battle:(id,z)=>{busy=true;return battle(id,z).then(()=>{busy=false})},enemy:()=>B&&B.e,chests:()=>CHESTS,zukan:()=>ZUKAN,guards:()=>GUARDS.map(g=>({id:g.id,x:g.x,y:g.y,area:g.area})),tile:(x,y)=>tile(x,y),pos:()=>POS,wpn:()=>WPN,smith:()=>SMITH,goal:()=>goalText(),zukanOpen:()=>!!zk,add:id=>{if(!has(id))addHuman(id)},drawn:()=>ZUKAN.filter(id=>typeof MON[artOf(id)]==='function'),told:()=>Object.keys(ZD),cmds:()=>menuItems.map(o=>typeof o==='string'?o:o.t),abattle:(id,z,mul)=>{busy=true;return battle(id,z,{mul}).then(r=>{busy=false;return r})},heart:id=>heart(id)}; // テストから中をのぞく入口
+window.__app={state:()=>state,P:()=>P,busy:()=>busy,menu:()=>menuItems.map(o=>typeof o==='string'?o:o.t),menuOpen:()=>!!menuRes,save:()=>save(),battle:(id,z)=>{busy=true;return battle(id,z).then(()=>{busy=false})},enemy:()=>B&&B.e,chests:()=>CHESTS,zukan:()=>ZUKAN,guards:()=>GUARDS.map(g=>({id:g.id,x:g.x,y:g.y,area:g.area})),tile:(x,y)=>tile(x,y),pos:()=>POS,wpn:()=>WPN,smith:()=>SMITH,goal:()=>goalText(),zukanOpen:()=>!!zk,add:id=>{if(!has(id))addHuman(id)},drawn:()=>ZUKAN.filter(id=>typeof MON[artOf(id)]==='function'),told:()=>Object.keys(ZD),cmds:()=>menuItems.map(o=>typeof o==='string'?o:o.t),abattle:(id,z,mul)=>{busy=true;return battle(id,z,{mul}).then(r=>{busy=false;return r})},heart:id=>heart(id),arenaList:()=>ARENA.map(r=>({n:r.n,f:r.f}))}; // テストから中をのぞく入口
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
