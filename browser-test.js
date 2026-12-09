@@ -275,6 +275,10 @@ async function run() {
       for (let i = 0; i < 120; i++) { if (await yp.evaluate(() => !!window.__app.P().arena['ブロンズ'])) break; await A(); await yp.waitForTimeout(220); }
       const ar = await yp.evaluate(() => { const P = window.__app.P(); return [!!P.arena['ブロンズ'], P.ore, P.gold]; });
       await pickMenu('もどる'); await pickMenu('まちを でる'); await finish();
+      // とうぎじょうの てきは わざも つよく なる (HP と こうげき だけ つよく していたら、かんたん すぎた)
+      const sp = await yp.evaluate(() => { const a = window.__app; a.abattle('munya', 3, 4); const e = a.enemy(); return [e.hp, e.sp.min, e.sp.max]; });
+      await finish();
+      ok(sp[0] === 192 && sp[1] === 24 && sp[2] === 36, `とうぎじょうの ムーニャ (4 ばい) は HP 192・わざ 24〜36 (${sp})`);
       ok(ar[0] && ar[1] === 2 && ar[2] === 1200, `とうぎじょうの ブロンズを かちぬくと かけら 2 と 200G (かけら ${ar[1]}・${ar[2]}G)`);
       // まけても ゴールドは へらず、まちの まえへ とばされない
       const lose = await yp.evaluate(async () => { const a = window.__app, P = a.P(); P.party.forEach((o) => { o.hp = 1; o.mhp = 1; o.str = 1; o.vit = 0; }); P.pals = []; const g = P.gold, x = P.x, y = P.y;
